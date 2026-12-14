@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from rich.console import Console, Group
@@ -109,12 +109,30 @@ def parse_date(s: str) -> float:
     raise argparse.ArgumentTypeError(f"not a date: {s} (use YYYY, YYYY-MM or YYYY-MM-DD)")
 
 
+def parse_end_date(s: str) -> float:
+    """--until is inclusive: the end of the given day, month or year."""
+    for fmt in ("%Y-%m-%d", "%Y-%m", "%Y"):
+        try:
+            d = datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+        if fmt == "%Y-%m-%d":
+            nxt = d + timedelta(days=1)
+        elif fmt == "%Y-%m":
+            nxt = d.replace(year=d.year + d.month // 12, month=d.month % 12 + 1)
+        else:
+            nxt = d.replace(year=d.year + 1)
+        return time.mktime(nxt.timetuple()) - 1
+    raise argparse.ArgumentTypeError(f"not a date: {s} (use YYYY, YYYY-MM or YYYY-MM-DD)")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="aishare", description="How much of the code you shipped did AI write? "
                                  "Matches git blame against your AI agents' session logs and AI co-author trailers.")
     ap.add_argument("paths", nargs="*", default=["."], help="repos, or folders to search for repos (default: .)")
     ap.add_argument("--since", type=parse_date, help="start of the window (default: Jan 1 this year)")
-    ap.add_argument("--until", type=parse_date, help="end of the window (default: now)")
+    ap.add_argument("--until", type=parse_end_date, help="last day, month or year of the window, inclusive "
+                    "(default: now)")
     ap.add_argument("--email", action="append", default=[], help="another email or name you commit as (repeatable)")
     ap.add_argument("--top", type=int, default=8, help="rows in the repo table")
     ap.add_argument("--json", action="store_true", help="print numbers as JSON")
