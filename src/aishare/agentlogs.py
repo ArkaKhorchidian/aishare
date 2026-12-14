@@ -34,13 +34,18 @@ class Event:
     tokens: int = 0  # tokens used by this turn, where the log says
 
 
+FRACTION = re.compile(r"(T\d\d:\d\d:\d\d)\.(\d+)")
+
+
 def parse_ts(s) -> float | None:
     if not s:
         return None
     if isinstance(s, (int, float)):
         return float(s) / (1000 if s > 1e11 else 1)
+    # Before 3.11, fromisoformat() only takes exactly 3 or 6 fractional digits: pad or trim to 6.
+    s = FRACTION.sub(lambda m: f"{m.group(1)}.{m.group(2)[:6].ljust(6, '0')}", str(s).replace("Z", "+00:00"), 1)
     try:
-        return datetime.fromisoformat(str(s).replace("Z", "+00:00")).timestamp()
+        return datetime.fromisoformat(s).timestamp()
     except ValueError:
         return None
 
