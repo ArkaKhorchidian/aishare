@@ -122,6 +122,25 @@ def test_trailers():
     assert trailer_agent("Mention Claude in the subject only") is None
 
 
+def test_agent_logs_through_a_symlink(tmp_path):
+    from aishare.share import find_repos
+    real = tmp_path / "disk"
+    (real / "proj").mkdir(parents=True)
+    link = tmp_path / "code"
+    try:
+        link.symlink_to(real, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("can't create symlinks here")
+    git(real / "proj", "init", "-q", "-b", "main")
+    commit(real / "proj", {"app.py": CLAUDE}, "save config", T0 + 600)
+    index = AgentIndex()  # the agent ran in the folder as the user opened it: through the symlink
+    index.add(agentlogs.Event("claude", "s", T0, str(link / "proj"), "write", path=str(link / "proj" / "app.py"),
+                              added=CLAUDE.splitlines()))
+    repo, = find_repos([link / "proj"])
+    r = analyze_repo(repo, {ME}, T0 - DAY, T0 + DAY, index)
+    assert r.total == 3 and dict(r.by_agent) == {"claude": 3}
+
+
 def test_agent_logs(world):
     events = list(agentlogs.all_events())
     kinds = {(e.agent, e.kind) for e in events}
