@@ -142,7 +142,8 @@ class AgentIndex:
         if not hits:
             return None
         before = [h for h in hits if h.ts <= committed + slack]
-        return before[-1].agent if before else None
+        # logs are read agent by agent, not in time order: credit whoever wrote it last before the commit
+        return max(before, key=lambda h: h.ts).agent if before else None
 
 
 @dataclass
