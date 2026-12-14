@@ -114,6 +114,16 @@ def test_norm():
     assert norm("    }") is None and norm("") is None and norm("  return  x  ") == "return x"
 
 
+def test_parse_ts_any_fraction_precision():
+    base = agentlogs.parse_ts("2026-03-01T10:00:00Z")
+    assert base is not None
+    for s, frac in [("2026-03-01T10:00:00.5Z", 0.5), ("2026-03-01T10:00:00.12Z", 0.12),
+                    ("2026-03-01T10:00:00.123Z", 0.123), ("2026-03-01T10:00:00.1234567+00:00", 0.123456),
+                    ("2026-03-01T10:00:00.123456789Z", 0.123456)]:
+        assert agentlogs.parse_ts(s) == pytest.approx(base + frac, abs=1e-5), s
+    assert agentlogs.parse_ts("not a time") is None
+
+
 def test_trailers():
     assert trailer_agent("feat\n\nCo-Authored-By: Claude Opus <noreply@anthropic.com>") == "claude"
     assert trailer_agent("x\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)") == "claude"
