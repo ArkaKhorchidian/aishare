@@ -41,8 +41,8 @@ def norm(line: str) -> str | None:
 
 def git(repo: Path, *args: str, check: bool = False) -> str:
     try:
-        p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, errors="replace",
-                           timeout=300)
+        p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=300)
     except (OSError, subprocess.SubprocessError):
         return ""
     if check and p.returncode:
@@ -202,9 +202,12 @@ def analyze_repo(repo: Path, me: set[str], since: float, until: float, index: Ag
         if agent:
             ai_commit[sha] = agent
     # files touched in the window that still exist
-    names = git(repo, "log", f"--since=@{int(since)}", f"--until=@{int(until)}", "--name-only", "--format=", "HEAD")
-    tracked = set(git(repo, "ls-files").splitlines())
-    files = sorted({n for n in names.splitlines() if n and n in tracked})
+    # -z: without it git quotes and octal-escapes paths with non-ASCII or special characters ("caf\303\251.py"),
+    # which then don't name a file for git blame
+    names = git(repo, "log", "-z", f"--since=@{int(since)}", f"--until=@{int(until)}", "--name-only", "--format=",
+                "HEAD")
+    tracked = set(git(repo, "ls-files", "-z").split("\0"))
+    files = sorted({n for n in names.split("\0") if n and n in tracked})
     for rel in files:
         if is_generated(rel):
             continue
