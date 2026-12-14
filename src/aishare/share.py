@@ -1,6 +1,7 @@
 """Who wrote the code you shipped? Match the lines git blames on you against what your AI agents wrote."""
 from __future__ import annotations
 
+import functools
 import os
 import re
 import subprocess
@@ -104,6 +105,18 @@ def trailer_agent(message: str) -> str | None:
     return None
 
 
+@functools.lru_cache(maxsize=4096)
+def _real_dir(d: str) -> str:
+    return os.path.realpath(d)
+
+
+def canonical(path: str) -> str:
+    """Absolute path with symlinks resolved, so an agent's /Users/me/code/x (or macOS /tmp/x) and git's resolved
+    /Volumes/disk/code/x (/private/tmp/x) name the same file."""
+    p = os.path.normpath(path)
+    return os.path.join(_real_dir(os.path.dirname(p)), os.path.basename(p))
+
+
 @dataclass
 class AgentLine:
     agent: str
@@ -125,7 +138,7 @@ class AgentIndex:
             if not ev.cwd:
                 return
             p = os.path.join(ev.cwd, p)
-        p = os.path.normpath(p)
+        p = canonical(p)
         self.events += 1
         bucket = self.by_file[p]
         for line in ev.added:
@@ -138,7 +151,7 @@ class AgentIndex:
         n = norm(line)
         if not n:
             return None
-        hits = self.by_file.get(os.path.normpath(path), {}).get(n)
+        hits = self.by_file.get(canonical(path), {}).get(n)
         if not hits:
             return None
         before = [h for h in hits if h.ts <= committed + slack]
