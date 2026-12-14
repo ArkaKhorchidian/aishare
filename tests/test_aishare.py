@@ -153,6 +153,16 @@ def test_analyze(world):
     assert r2.total == 3 and r2.ai == 0
 
 
+def test_non_ascii_file_names(tmp_path):
+    repo = tmp_path / "r"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    commit(repo, {"café.py": HUMAN, "plain.py": CODEX, "naïve résumé.py": CLAUDE}, "files", T0)
+    r = analyze_repo(repo, {ME}, T0 - DAY, T0 + DAY, AgentIndex())
+    assert dict(r.file_totals) == {"café.py": 3, "plain.py": 3, "naïve résumé.py": 3}
+    assert r.total == 9
+
+
 def test_cli(world, capsys):
     repo, _ = world
     assert cli.main([str(repo), "--since", "2026-01-01", "--until", "2026-12-31", "--email", ME, "--json"]) == 0
