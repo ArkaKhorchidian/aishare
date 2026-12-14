@@ -211,6 +211,18 @@ def test_cli(world, capsys):
     assert out["lines"] == 12 and out["ai_lines"] == 9 and out["share"] == 0.75
 
 
+def test_until_includes_the_whole_day(tmp_path, capsys):
+    repo = tmp_path / "r"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    commit(repo, {"a.py": HUMAN}, "jan", time.mktime((2026, 1, 15, 12, 0, 0, 0, 0, -1)))
+    commit(repo, {"b.py": CODEX}, "last day of june", time.mktime((2026, 6, 30, 15, 0, 0, 0, 0, -1)))
+    commit(repo, {"c.py": CLAUDE}, "last day of year", time.mktime((2026, 12, 31, 18, 0, 0, 0, 0, -1)))
+    for until, lines in [("2026-06-30", 6), ("2026-06", 6), ("2026-12-31", 9), ("2026", 9), ("2026-01-14", 0)]:
+        assert cli.main([str(repo), "--since", "2026", "--until", until, "--email", ME, "--json"]) == 0
+        assert json.loads(capsys.readouterr().out)["lines"] == lines, until
+
+
 def test_render(world):
     from rich.console import Console
     from aishare.share import Summary
