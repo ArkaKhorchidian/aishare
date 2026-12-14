@@ -147,6 +147,18 @@ def test_agent_logs(world):
     assert [e.text for e in events if e.agent == "claude" and e.kind == "prompt"] == ["add a save function"]
 
 
+def test_lookup_credits_the_most_recent_writer(tmp_path):
+    index = AgentIndex()
+    f = str(tmp_path / "cli.py")
+    line = "return parser.parse_args(argv)"
+    # all_events() yields Claude's logs before Codex's, whatever their times
+    index.add(agentlogs.Event("claude", "s", T0 + 2 * DAY, str(tmp_path), "edit", path=f, added=[line]))
+    index.add(agentlogs.Event("codex", "c", T0 + DAY, str(tmp_path), "edit", path=f, added=[line]))
+    assert index.lookup(f, line, T0 + 3 * DAY) == "claude"
+    assert index.lookup(f, line, T0 + DAY + 300) == "codex"
+    assert index.lookup(f, line, T0) is None
+
+
 def test_analyze(world):
     repo, _ = world
     index = AgentIndex()
